@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   DATE_RANGE_LABEL,
   DEFAULT_ECLIPSE_TYPE_FILTERS,
@@ -9,6 +9,7 @@ import {
 } from "./config/eclipseSearch";
 import { EclipseTypeFilter } from "./types/eclipse";
 import {
+  countMatchingEclipsesWithinDistance,
   getEclipseTypeLabel,
   getEclipseTypeLabelFromCode,
   findClosestEclipses,
@@ -17,6 +18,9 @@ import {
   resolveTargetFromGoogleLink,
 } from "./services/eclipseSearchService";
 
+const INITIAL_VISIBLE_COUNT = 10;
+const LOAD_MORE_STEP = 10;
+
 export default function App() {
   const [link, setLink] = useState("");
   const [target, setTarget] = useState<{ lat: number; lng: number } | null>(null);
@@ -24,6 +28,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [maxDistanceKm, setMaxDistanceKm] = useState<number>(MAX_DISTANCE_KM);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
   const [selectedTypes, setSelectedTypes] = useState<EclipseTypeFilter[]>(
     DEFAULT_ECLIPSE_TYPE_FILTERS
   );
@@ -36,7 +41,23 @@ export default function App() {
     return findClosestEclipses(target.lat, target.lng, {
       maxDistanceKm,
       selectedTypes,
+      limit: visibleCount,
     });
+  }, [target, maxDistanceKm, selectedTypes, visibleCount]);
+
+  const matchingCountWithinDistance = useMemo(() => {
+    if (!target) {
+      return 0;
+    }
+
+    return countMatchingEclipsesWithinDistance(target.lat, target.lng, {
+      maxDistanceKm,
+      selectedTypes,
+    });
+  }, [target, maxDistanceKm, selectedTypes]);
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE_COUNT);
   }, [target, maxDistanceKm, selectedTypes]);
 
   function handleTypeToggle(type: EclipseTypeFilter) {
@@ -153,10 +174,15 @@ export default function App() {
 
         <section className="card bg-base-100 shadow-xl">
           <div className="card-body">
-            <h2 className="card-title text-2xl">3 Closest Solar Eclipses</h2>
+            <h2 className="card-title text-2xl">Closest Solar Eclipses</h2>
             <p className="text-sm text-base-content/70">
-              Showing up to {MAX_RESULTS} eclipses within {maxDistanceKm} km. If none match that radius, the single closest eclipse is shown.
+              Showing eclipses within {maxDistanceKm} km in batches of {LOAD_MORE_STEP}. If none match that radius, the single closest eclipse is shown.
             </p>
+            {matchingCountWithinDistance > visibleCount ? (
+              <p className="text-sm text-info">
+                Matched {matchingCountWithinDistance} records. Showing {visibleCount}. Use Load more to show the next {LOAD_MORE_STEP}.
+              </p>
+            ) : null}
             <p className="text-sm text-base-content/70">
               Rows beyond {DISTANT_ECLIPSE_KM} km are shown after closer eclipses and highlighted in light red.
             </p>
@@ -173,42 +199,56 @@ export default function App() {
             ) : null}
 
             {!isLoading && nearest.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="table table-zebra">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Eclipse Type</th>
-                      <th>Duration</th>
-                      <th>Eclipse Position (Lat, Lng)</th>
-                      <th>Distance (km)</th>
-                      <th>NASA Page</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {nearest.map((item) => (
-                      <tr key={`${item.catalogNumber}-${item.calendarDate}`} className={getRowClass(item)}>
-                        <td>{item.calendarDate}</td>
-                        <td>{getEclipseTypeLabelFromCode(item.eclipseType)}</td>
-                        <td>{item.centralDuration || "-"}</td>
-                        <td>
-                          {item.latitude} ({item.lat.toFixed(3)}), {item.longitude} ({item.lng.toFixed(3)})
-                        </td>
-                        <td>{item.distanceKm.toFixed(1)}</td>
-                        <td>
-                          <a
-                            className="link link-primary"
-                            href={getNasaCatalogUrlForDate(item.calendarDate)}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Open NASA Catalogue
-                          </a>
-                        </td>
+              <div>
+                <div className="overflow-x-auto">
+                  <table className="table table-zebra">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Eclipse Type</th>
+                        <th>Duration</th>
+                        <th>Eclipse Position (Lat, Lng)</th>
+                        <th>Distance (km)</th>
+                        <th>NASA Page</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {nearest.map((item) => (
+                        <tr key={`${item.catalogNumber}-${item.calendarDate}`} className={getRowClass(item)}>
+                          <td>{item.calendarDate}</td>
+                          <td>{getEclipseTypeLabelFromCode(item.eclipseType)}</td>
+                          <td>{item.centralDuration || "-"}</td>
+                          <td>
+                            {item.latitude} ({item.lat.toFixed(3)}), {item.longitude} ({item.lng.toFixed(3)})
+                          </td>
+                          <td>{item.distanceKm.toFixed(1)}</td>
+                          <td>
+                            <a
+                              className="link link-primary"
+                              href={getNasaCatalogUrlForDate(item.calendarDate)}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Open NASA Catalogue
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {matchingCountWithinDistance > nearest.length ? (
+                  <div className="mt-4 flex justify-center">
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_STEP)}
+                    >
+                      Load more ({Math.min(LOAD_MORE_STEP, matchingCountWithinDistance - nearest.length)} rows)
+                    </button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>

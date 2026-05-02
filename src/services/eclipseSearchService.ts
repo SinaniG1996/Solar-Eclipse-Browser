@@ -72,7 +72,7 @@ function getDisplayOrderForEclipses(results: SearchResult[]) {
   const distant = results.filter((item) => item.distanceKm > DISTANT_ECLIPSE_KM);
 
   close.sort((a, b) => toCalendarDateNumber(b.calendarDate) - toCalendarDateNumber(a.calendarDate));
-  distant.sort((a, b) => toCalendarDateNumber(b.calendarDate) - toCalendarDateNumber(a.calendarDate));
+  distant.sort((a, b) => a.distanceKm - b.distanceKm);
 
   return [...close, ...distant];
 }
@@ -177,9 +177,11 @@ export function findClosestEclipses(
   options?: {
     maxDistanceKm?: number;
     selectedTypes?: EclipseTypeFilter[];
+    limit?: number;
   }
 ): SearchResult[] {
   const maxDistanceKm = options?.maxDistanceKm ?? MAX_DISTANCE_KM;
+  const limit = options?.limit ?? MAX_RESULTS;
   const selectedTypes =
     options?.selectedTypes && options.selectedTypes.length > 0
       ? options.selectedTypes
@@ -199,15 +201,37 @@ export function findClosestEclipses(
     distanceKm: haversineKm(targetLat, targetLng, row.lat, row.lng),
   })).sort((a, b) => a.distanceKm - b.distanceKm);
 
-  const withinDistance = sorted
-    .filter((item) => item.distanceKm <= maxDistanceKm)
-    .slice(0, MAX_RESULTS);
+  const withinDistance = sorted.filter((item) => item.distanceKm <= maxDistanceKm).slice(0, limit);
 
   if (withinDistance.length > 0) {
     return getDisplayOrderForEclipses(withinDistance);
   }
 
   return getDisplayOrderForEclipses(sorted.slice(0, 1));
+}
+
+export function countMatchingEclipsesWithinDistance(
+  targetLat: number,
+  targetLng: number,
+  options?: {
+    maxDistanceKm?: number;
+    selectedTypes?: EclipseTypeFilter[];
+  }
+) {
+  const maxDistanceKm = options?.maxDistanceKm ?? MAX_DISTANCE_KM;
+  const selectedTypes =
+    options?.selectedTypes && options.selectedTypes.length > 0
+      ? options.selectedTypes
+      : DEFAULT_ECLIPSE_TYPE_FILTERS;
+
+  return ECLIPSE_ROWS.filter((row) => {
+    const rowType = toEclipseTypeFilter(row.eclipseType);
+    if (rowType === null || !selectedTypes.includes(rowType)) {
+      return false;
+    }
+
+    return haversineKm(targetLat, targetLng, row.lat, row.lng) <= maxDistanceKm;
+  }).length;
 }
 
 export function getRowClass(item: SearchResult) {
