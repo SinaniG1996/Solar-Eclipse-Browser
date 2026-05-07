@@ -54,6 +54,8 @@ It uses a NASA eclipse catalog dataset (years -1999 to 3000) and matches eclipse
 
 ## Notes
 
+- This project was primarily written with AI assistance.
+- It is recommended to evolve and maintain this codebase using AI-assisted workflows (for example, GitHub Copilot Chat) to preserve consistency and velocity.
 - The app reads eclipse data from src/data/eclipses-search.json.
 - Google short-link resolution uses a local API route provided by Vite middleware during dev/preview.
 - For production hosting, use a real backend/serverless endpoint for short-link expansion.
