@@ -234,8 +234,10 @@ export function countMatchingEclipsesWithinDistance(
   }).length;
 }
 
-export function getRowClass(item: SearchResult) {
-  if (item.distanceKm > DISTANT_ECLIPSE_KM) {
+export function getRowClass(item: SearchResult, maxDistanceKm: number) {
+  const distantThresholdKm = Math.max(100, maxDistanceKm / 2);
+
+  if (item.distanceKm > distantThresholdKm) {
     return "!bg-error/8";
   }
 

@@ -2,7 +2,6 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   DATE_RANGE_LABEL,
   DEFAULT_ECLIPSE_TYPE_FILTERS,
-  DISTANT_ECLIPSE_KM,
   ECLIPSE_TYPE_FILTERS,
   MAX_DISTANCE_KM,
   MAX_RESULTS,
@@ -184,7 +183,7 @@ export default function App() {
               </p>
             ) : null}
             <p className="text-sm text-base-content/70">
-              Rows beyond {DISTANT_ECLIPSE_KM} km are shown after closer eclipses and highlighted in light red.
+              Rows farther than half of the maximum distance, but not less than 100 km ({Math.max(100, maxDistanceKm / 2).toFixed(0)} km), are highlighted in light red.
             </p>
 
             {isLoading ? (
@@ -214,7 +213,7 @@ export default function App() {
                     </thead>
                     <tbody>
                       {nearest.map((item) => (
-                        <tr key={`${item.catalogNumber}-${item.calendarDate}`} className={getRowClass(item)}>
+                        <tr key={`${item.catalogNumber}-${item.calendarDate}`} className={getRowClass(item, maxDistanceKm)}>
                           <td>{item.calendarDate}</td>
                           <td>{getEclipseTypeLabelFromCode(item.eclipseType)}</td>
                           <td>{item.centralDuration || "-"}</td>

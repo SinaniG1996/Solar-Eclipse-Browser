@@ -4,6 +4,10 @@ This project is a React + TypeScript web app that helps you find solar eclipses 
 
 It uses a NASA eclipse catalog dataset (years -1999 to 3000) and matches eclipse points by latitude/longitude distance.
 
+## Data source
+
+- NASA Eclipse Web Site (catalog/database): https://eclipse.gsfc.nasa.gov/eclipse.html
+
 ## What it does
 
 - Accepts Google Maps links (including maps.app.goo.gl short links and full Google Maps URLs)
